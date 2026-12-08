@@ -1,0 +1,115 @@
+---
+# roles/tollgate_provider/tasks/main.yml
+#
+# The provider/control-plane role. It is deliberately separate from the static
+# ss-server deployment: the data plane keeps serving even if this agent is down
+# or the control plane is unreachable.
+#
+# Advisory by default. Registration + heartbeat + a local advisory journal are
+# safe; meter POSTs (billing) require tollgate_provider_advisory=false, which is
+# gated on E2-R.
+
+- name: Provider | Stop and disable the agent when the role is off
+  when: not (tollgate_provider_enabled | bool)
+  block:
+    - name: Provider | Disable the service unit
+      ansible.builtin.systemd:
+        name: tollgate-provider
+        enabled: false
+        state: stopped
+      failed_when: false
+
+- name: Provider | Install and start the advisory agent
+  when: tollgate_provider_enabled | bool
+  block:
+    - name: Provider | Assert the minimum configuration
+      ansible.builtin.assert:
+        that:
+          - tollgate_provider_url | length > 0
+          - tollgate_provider_url is match('^https?://')
+          - tollgate_provider_public_ip | length > 0
+          - tollgate_provider_port | int > 0
+          - tollgate_provider_interval | int >= 5
+          - tollgate_provider_aggregate_direction in ['ingress', 'egress']
+        fail_msg: >-
+          tollgate_provider needs tollgate_provider_url, tollgate_provider_public_ip,
+          a valid port/interval, and an ingress|egress aggregate direction.
+
+    - name: Provider | Assert env values are single-line and quote-free
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item is not search('[\n\r"]')
+      loop:
+        - "{{ tollgate_provider_url }}"
+        - "{{ tollgate_provider_id | default(inventory_hostname) }}"
+        - "{{ tollgate_provider_name | default('MPTCP bonding server') }}"
+        - "{{ tollgate_provider_service_id | default('bonding-' ~ (tollgate_provider_id | default(inventory_hostname))) }}"
+        - "{{ tollgate_provider_public_ip }}"
+        - "{{ tollgate_provider_endpoint_id | default('') }}"
+        - "{{ tollgate_provider_jurisdiction | default('') }}"
+        - "{{ tollgate_provider_cashu_mint | default('') }}"
+        - "{{ tollgate_provider_api_token | default('') }}"
+
+    - name: Provider | Create install and config directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ tollgate_provider_install_dir }}"
+        - /etc/tollgate
+        - "{{ tollgate_provider_state_dir }}"
+
+    - name: Provider | Install the agent
+      ansible.builtin.copy:
+        src: "{{ role_path }}/../../library/tollgate_provider.py"
+        dest: "{{ tollgate_provider_install_dir }}/tollgate_provider.py"
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Provider | Render the lease map
+      ansible.builtin.copy:
+        content: "{{ tollgate_provider_lease_map | to_nice_json }}\n"
+        dest: /etc/tollgate/provider-lease-map.json
+        owner: root
+        group: root
+        mode: '0600'
+      when: tollgate_provider_lease_map | length > 0
+
+    - name: Provider | Remove a stale lease map
+      ansible.builtin.file:
+        path: /etc/tollgate/provider-lease-map.json
+        state: absent
+      when: tollgate_provider_lease_map | length == 0
+
+    - name: Provider | Render the environment file
+      ansible.builtin.template:
+        src: provider.env.j2
+        dest: /etc/tollgate/provider.env
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+
+    - name: Provider | Install the systemd unit
+      ansible.builtin.template:
+        src: tollgate-provider.service.j2
+        dest: /etc/systemd/system/tollgate-provider.service
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Provider | Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Provider | Enable and start the agent
+      ansible.builtin.systemd:
+        name: tollgate-provider
+        enabled: true
+        state: started

@@ -1,0 +1,20 @@
+[Unit]
+Description=TollGate bonding provider agent (advisory unless TG_ADVISORY=false)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/tollgate/provider.env
+ExecStart=/usr/bin/python3 {{ tollgate_provider_install_dir }}/tollgate_provider.py --daemon
+Restart=always
+RestartSec=10
+StateDirectory=tg-meter
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ tollgate_provider_state_dir }} /etc/tollgate
+
+[Install]
+WantedBy=multi-user.target

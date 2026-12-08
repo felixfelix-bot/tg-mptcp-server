@@ -133,3 +133,36 @@ meter_expected_downlink_accepts: 6
 meter_protected_ports: [2222, 65101, 2121]
 meter_probe_host: "127.0.0.1"
 meter_probe_timeout: 3
+
+# --- TollGate provider agent (advisory, WP7) ---
+#
+# Registers this box as a `bonding` provider/service/endpoint with the TollGate
+# ingress control plane, heartbeats it, and reports per-client meter deltas.
+#
+# DISABLED BY DEFAULT. Advisory mode is the only safe default: it registers,
+# heartbeats and writes a local "would report" journal, but posts no meters and
+# bills nothing. Set tollgate_provider_advisory=false only after the E2-R
+# two-uplink bench is green.
+tollgate_provider_enabled: false
+tollgate_provider_url: ""                 # e.g. https://ingress.example
+tollgate_provider_id: "{{ inventory_hostname }}"
+tollgate_provider_name: "MPTCP bonding server"
+tollgate_provider_service_id: "bonding-{{ tollgate_provider_id }}"
+tollgate_provider_public_ip: "{{ vps_ip }}"
+tollgate_provider_port: "{{ shadowsocks_port }}"
+tollgate_provider_endpoint_id: "{{ tollgate_provider_service_id }}-direct"
+tollgate_provider_endpoint_path: "direct"
+tollgate_provider_advisory: true
+tollgate_provider_interval: 30
+tollgate_provider_jurisdiction: ""
+tollgate_provider_cashu_mint: ""
+tollgate_provider_api_token: ""            # optional bearer token for the control plane
+# Client -> lease id. Per-client counters are reported against these leases.
+# Example: {"203.0.113.7": "lease-abcd1234"}
+tollgate_provider_lease_map: {}
+# Addresses to read from the tgmeter table. The lease map keys are added
+# automatically; list them here when the same client has several leases.
+tollgate_provider_clients: []
+tollgate_provider_aggregate_direction: "egress"
+tollgate_provider_install_dir: "/usr/local/lib/tollgate"
+tollgate_provider_state_dir: "{{ meter_state_dir }}"

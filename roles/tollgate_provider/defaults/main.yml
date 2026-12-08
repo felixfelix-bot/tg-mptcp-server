@@ -1,0 +1,11 @@
+---
+# Advisory provider agent for the bonding server. Disabled by default: enabling
+# it registers the service and journals usage, but billing stays off until the
+# E2-R two-uplink bench is green.
+tollgate_provider_enabled: false
+tollgate_provider_install_dir: "/usr/local/lib/tollgate"
+tollgate_provider_state_dir: "{{ meter_state_dir | default('/var/lib/tg-meter') }}"
+tollgate_provider_interval: 30
+tollgate_provider_endpoint_path: "direct"
+tollgate_provider_aggregate_direction: "egress"
+tollgate_provider_lease_map: {}

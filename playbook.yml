@@ -20,3 +20,6 @@
 
     - role: health
       tags: [setup, health, verify]
+
+    - role: tollgate_provider
+      tags: [setup, provider]
