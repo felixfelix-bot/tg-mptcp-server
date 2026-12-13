@@ -148,10 +148,11 @@ bond_session_ttl_seconds: 3600
 # Registers this box as a `bonding` provider/service/endpoint with the TollGate
 # ingress control plane, heartbeats it, and reports per-client meter deltas.
 #
-# DISABLED BY DEFAULT. Advisory mode is the only safe default: it registers,
-# heartbeats and writes a local "would report" journal, but posts no meters and
-# bills nothing. Set tollgate_provider_advisory=false only after the E2-R
-# two-uplink bench is green.
+# DISABLED BY DEFAULT. The E2-R two-independent-uplink bench passed on
+# 2026-12-13 (Wi-Fi 80.187.120.102 + LTE 9.246.43.229, two MPTCP subflows,
+# 50 MB HTTP 200 at 8.25 MB/s), so billing mode is now the default policy.
+# The role still does nothing until tollgate_provider_enabled is set.
+# Set tollgate_provider_advisory=true for a dry-run/journal-only deployment.
 tollgate_provider_enabled: false
 tollgate_provider_url: ""                 # e.g. https://ingress.example
 tollgate_provider_id: "{{ inventory_hostname }}"
@@ -161,7 +162,7 @@ tollgate_provider_public_ip: "{{ vps_ip }}"
 tollgate_provider_port: "{{ shadowsocks_port }}"
 tollgate_provider_endpoint_id: "{{ tollgate_provider_service_id }}-direct"
 tollgate_provider_endpoint_path: "direct"
-tollgate_provider_advisory: true
+tollgate_provider_advisory: false
 tollgate_provider_interval: 30
 tollgate_provider_jurisdiction: ""
 tollgate_provider_cashu_mint: ""

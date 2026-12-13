@@ -155,13 +155,13 @@ role for a paid bonding service. It registers a `bonding` service with the
 TollGate ingress control plane, heartbeats it, advertises Cashu, and reports
 per-client meter deltas.
 
-It is **disabled and advisory by default**:
+It is **disabled by default and billing-ready**:
 
 - `tollgate_provider_enabled: false` — the service is not installed;
-- `tollgate_provider_advisory: true` — usage is journaled locally, never billed.
+- `tollgate_provider_advisory: false` — E2-R passed on 2026-12-13; set `true`
+  for a journal-only dry run.
 
-Billing stays off until the E2-R two-uplink bench is green. See
-[`docs/TOLLGATE-PROVIDER.md`](docs/TOLLGATE-PROVIDER.md).
+See [`docs/TOLLGATE-PROVIDER.md`](docs/TOLLGATE-PROVIDER.md).
 
 ## Scripts
 

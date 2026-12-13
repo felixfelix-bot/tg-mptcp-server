@@ -1,4 +1,4 @@
-# TollGate provider agent (advisory)
+# TollGate provider agent (billing-ready)
 
 `roles/tollgate_provider` adds the **provider/control-plane role** to this
 bonding server. It is intentionally separate from the data plane:
@@ -8,9 +8,11 @@ bonding server. It is intentionally separate from the data plane:
 - the agent never rewrites the static server, never flushes nftables, and holds
   no wallet or Cashu token.
 
-Status: **advisory only, disabled by default.** Registration, heartbeat and a
-local "would report" journal are enabled; meter POSTs that would bill are gated
-on the E2-R two-uplink bench being green.
+Status: **billing-ready default, disabled by default.** The E2-R
+two-independent-uplink bench passed on 2026-12-13, so `tollgate_provider_advisory`
+is now `false` by default. The role is still inert until
+`tollgate_provider_enabled: true` and a live `tollgate_provider_url`. Set
+`tollgate_provider_advisory: true` for a journal-only dry run.
 
 ## What it does
 
@@ -22,12 +24,13 @@ on the E2-R two-uplink bench being green.
 2. Heartbeats `POST /v1/endpoints/{endpoint_id}/health` every interval.
 3. Reads the local `tgmeter` counters for each configured client and maps the
    client to a lease via `tollgate_provider_lease_map`.
-4. Advisory mode (`tollgate_provider_advisory: true`, the default) appends the
-   delta it *would* post to
-   `/var/lib/tg-meter/provider-advisory.jsonl` and posts nothing.
-5. Billing mode (`false`) posts `POST /v1/meters` with the delta only. The first
-   observation is a baseline, a counter regression re-baselines without billing,
-   and the last posted counter is persisted in `provider-posted.json`.
+4. Advisory mode (`tollgate_provider_advisory: true`) appends the delta it
+   *would* post to `/var/lib/tg-meter/provider-advisory.jsonl` and posts
+   nothing; use it for a dry run.
+5. Billing mode (`false`, the default) posts `POST /v1/meters` with the delta
+   only. The first observation is a baseline, a counter regression re-baselines
+   without billing, and the last posted counter is persisted in
+   `provider-posted.json`.
 
 ## Counter shape
 
@@ -49,7 +52,7 @@ agent registers and heartbeats but reports nothing.
 tollgate_provider_enabled: true
 tollgate_provider_url: "https://ingress.example"
 tollgate_provider_public_ip: "203.0.113.9"
-tollgate_provider_advisory: true          # keep true until E2-R is green
+tollgate_provider_advisory: false         # true = journal-only dry run
 tollgate_provider_lease_map:
   "198.51.100.7": "lease-abcd1234"
 ```
@@ -61,7 +64,8 @@ provider/service/endpoint is accepted.
 ## Safety
 
 - Disabled by default (`tollgate_provider_enabled: false`).
-- Advisory by default; no billing until explicitly turned off.
+- Billing-ready by default (`tollgate_provider_advisory: false`); set `true`
+  for a journal-only dry run.
 - Fail-open: a control-plane or meter error is logged and retried; it never
   stops `ss-server` or changes firewall state.
 - No tokens, wallets or credentials are read by this role. `cashu` is advertised
@@ -87,9 +91,28 @@ advisory 8196 -> 12292 -> journal 4096, meters unchanged at 4096
 provider-integration-ok
 ```
 
-## E2-R gate
+## E2-R gate (passed 2026-12-13)
 
-Billing stays off until the two-uplink bench is green. The bench host was
-unreachable/asleep during this change, so the gate is still open. When it
-passes, set `tollgate_provider_advisory: false` and deploy with a live
-`tollgate_provider_url`.
+Two genuinely independent uplinks on x280:
+
+- Wi-Fi `192.168.2.12`, public egress `80.187.120.102` (OOB router, direct);
+- USB LTE `192.168.1.250`, public egress `9.246.43.229` (cellular);
+- OMR server `167.235.218.44:65101`, `ss-server --mptcp`.
+
+Observed:
+
+```text
+ip mptcp monitor:
+  CREATED         saddr4=192.168.2.12  daddr4=167.235.218.44
+  SF_ESTABLISHED  locid=3 saddr4=192.168.1.250 daddr4=167.235.218.44 ifindex=882
+ss -Mti: tcp-ulp-mptcp on both sockets
+OMR server ss -tn: peers 80.187.120.102 and 9.246.43.229
+50 MB download: HTTP 200, 8.25 MB/s
+```
+
+Cleanup: client stopped, both temporary endpoints removed, limits restored to
+8/8, the LTE source route removed, and the two temporary ACL entries removed
+from the OMR server.
+
+Billing is therefore enabled by default in policy. It still requires
+`tollgate_provider_enabled: true` and a live control-plane URL.
